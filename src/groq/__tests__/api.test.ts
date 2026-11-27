@@ -1,4 +1,4 @@
-import { chat, GroqError, listModels, pickChatModel, transcribe } from '../api';
+import { chat, GroqError, listModels, pickChatModel, toUploadUri, transcribe } from '../api';
 import { GROQ_BASE_URL } from '../client';
 
 const jsonResponse = (status: number, body: unknown) =>
@@ -80,5 +80,25 @@ describe('transcribe', () => {
     const form = init.body as FormData;
     expect(form.get('model')).toBe('whisper-large-v3-turbo');
     expect(form.get('language')).toBe('cs');
+  });
+});
+
+describe('toUploadUri', () => {
+  it('adds file:// to bare paths and keeps real URIs', () => {
+    expect(toUploadUri('/data/user/0/app/cache/rec.m4a')).toBe('file:///data/user/0/app/cache/rec.m4a');
+    expect(toUploadUri('file:///data/rec.m4a')).toBe('file:///data/rec.m4a');
+    expect(toUploadUri('content://media/1')).toBe('content://media/1');
+  });
+});
+
+describe('network errors', () => {
+  it('keep the platform message as the error detail', async () => {
+    const fail = jest.fn(async () => {
+      throw new TypeError('Network request failed');
+    });
+    await expect(chat('gsk', 'm', [], { fetchImpl: fail })).rejects.toMatchObject({
+      kind: 'network',
+      message: 'Network request failed',
+    });
   });
 });

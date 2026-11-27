@@ -57,8 +57,10 @@ async function request<T>(
       headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${apiKey.trim()}` },
       signal: controller.signal,
     });
-  } catch {
-    throw new GroqError(timedOut ? 'timeout' : 'network');
+  } catch (error) {
+    // Keep the platform's message (e.g. "Network request failed") for diagnosis.
+    const detail = error instanceof Error ? error.message : undefined;
+    throw new GroqError(timedOut ? 'timeout' : 'network', undefined, detail);
   } finally {
     clearTimeout(timer);
   }
@@ -82,6 +84,11 @@ export function pickChatModel(available: readonly string[]): string | null {
 
 export type AudioFile = { uri: string; name: string; type: string };
 
+/** React Native only uploads local files given as a file:// (or content://) URI. */
+export function toUploadUri(pathOrUri: string): string {
+  return /^[a-z]+:\/\//i.test(pathOrUri) ? pathOrUri : `file://${pathOrUri.startsWith('/') ? '' : '/'}${pathOrUri}`;
+}
+
 export async function transcribe(
   apiKey: string,
   audio: AudioFile,
@@ -90,7 +97,7 @@ export async function transcribe(
 ): Promise<string> {
   const form = new FormData();
   // React Native's FormData uploads a local file from a { uri, name, type } object.
-  form.append('file', audio as unknown as Blob);
+  form.append('file', { ...audio, uri: toUploadUri(audio.uri) } as unknown as Blob);
   form.append('model', SPEECH_TO_TEXT_MODEL);
   form.append('language', language);
   form.append('response_format', 'json');

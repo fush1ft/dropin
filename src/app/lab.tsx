@@ -39,6 +39,7 @@ export default function LabScreen() {
   const [wake, setWake] = useState<WakeWordStatus | null>(null);
   const [lastWake, setLastWake] = useState<{ count: number; time: string } | null>(null);
   const [autoAsk, setAutoAsk] = useState(false);
+  const [wakeError, setWakeError] = useState<string | null>(null);
   const autoAskRef = useRef(false);
   const busyRef = useRef(false);
 
@@ -96,7 +97,8 @@ export default function LabScreen() {
     if (error instanceof GroqError) {
       if (error.kind === 'invalid-key') return t('groqInvalidKey');
       if (error.kind === 'http') return t('groqHttp', { status: error.status ?? 0 });
-      return t('groqNetwork');
+      if (error.kind === 'timeout') return t('groqTimeout');
+      return error.message && error.message !== 'Groq network' ? t('groqNetworkDetail', { detail: error.message }) : t('groqNetwork');
     }
     return error instanceof Error ? error.message : String(error);
   };
@@ -106,9 +108,10 @@ export default function LabScreen() {
       await DropinVoice.stopListening();
       return;
     }
+    setWakeError(null);
     const mic = await AudioModule.requestRecordingPermissionsAsync();
     if (!mic.granted) {
-      setVoice({ phase: 'error', message: t('labVoiceNoMic') });
+      setWakeError(t('labVoiceNoMic'));
       return;
     }
     if (Platform.OS === 'android' && Platform.Version >= 33) {
@@ -116,7 +119,7 @@ export default function LabScreen() {
       await PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS').catch(() => undefined);
     }
     await DropinVoice.startListening().catch((error: unknown) =>
-      setVoice({ phase: 'error', message: t('labVoiceFailed', { reason: describeError(error) }) }),
+      setWakeError(t('labVoiceFailed', { reason: describeError(error) })),
     );
   };
 
@@ -140,6 +143,7 @@ export default function LabScreen() {
       setVoice({ phase: 'error', message: t('labVoiceNoMic') });
       return;
     }
+    let stage: 'labStageRecording' | 'labStageStt' | 'labStageModels' | 'labStageChat' = 'labStageRecording';
     try {
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
       await recorder.prepareToRecordAsync();
@@ -154,16 +158,19 @@ export default function LabScreen() {
       if (!uri) throw new Error('No recording');
 
       setVoice({ phase: 'working' });
+      stage = 'labStageStt';
       const sttStart = Date.now();
       const heard = await transcribe(key, { uri, name: 'question.m4a', type: 'audio/mp4' }, language);
       const sttMs = Date.now() - sttStart;
 
+      stage = 'labStageModels';
       if (!chatModel.current) chatModel.current = pickChatModel(await listModels(key));
       const model = chatModel.current;
       if (!model) {
         setVoice({ phase: 'error', message: t('labVoiceNoModel') });
         return;
       }
+      stage = 'labStageChat';
       const chatStart = Date.now();
       const answer = await chat(key, model, [
         { role: 'system', content: t('assistantSystemPrompt') },
@@ -174,7 +181,7 @@ export default function LabScreen() {
       setVoice({ phase: 'done', heard, answer, sttMs, chatMs, model });
       if (answer) Speech.speak(answer, { language: language === 'cs' ? 'cs-CZ' : 'en-US' });
     } catch (error) {
-      setVoice({ phase: 'error', message: t('labVoiceFailed', { reason: describeError(error) }) });
+      setVoice({ phase: 'error', message: t('labVoiceFailedAt', { stage: t(stage), reason: describeError(error) }) });
     }
   };
 
@@ -259,6 +266,7 @@ export default function LabScreen() {
             }}
           />
         </View>
+        {wakeError && <Body style={{ color: palette.danger }}>{wakeError}</Body>}
         {wake?.error && !wake.running && (
           <Body style={{ color: palette.danger }}>{t('labWakeError', { reason: wake.error })}</Body>
         )}

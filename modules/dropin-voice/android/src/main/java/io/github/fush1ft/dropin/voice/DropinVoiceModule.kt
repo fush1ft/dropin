@@ -38,15 +38,19 @@ class DropinVoiceModule : Module() {
       }
       WakeWordState.paused = false
       val intent = Intent(context, WakeWordService::class.java)
+      // Both calls return a ComponentName, which Expo cannot send to JS, so
+      // the result is dropped explicitly.
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         context.startForegroundService(intent)
       } else {
         context.startService(intent)
       }
+      Unit
     }
 
     AsyncFunction("stopListening") {
       context.stopService(Intent(context, WakeWordService::class.java))
+      Unit
     }
 
     /** Releases (true) or retakes (false) the microphone without stopping the service. */
