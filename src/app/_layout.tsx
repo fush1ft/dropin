@@ -30,6 +30,7 @@ function AppStack() {
         }}>
         <Stack.Screen name="index" options={{ title: t('homeTitle') }} />
         <Stack.Screen name="settings" options={{ title: t('settingsTitle') }} />
+        <Stack.Screen name="lab" options={{ title: t('labTitle') }} />
       </Stack>
     </>
   );

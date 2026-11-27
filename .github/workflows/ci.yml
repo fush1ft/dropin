@@ -56,6 +56,9 @@ jobs:
 
       - run: npm ci
 
+      - name: Fetch on-device voice dependencies
+        run: npm run fetch-voice-deps
+
       # android/ is generated from app.json and config plugins (Continuous
       # Native Generation), so it is never committed.
       - name: Generate native project

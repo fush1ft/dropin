@@ -13,9 +13,11 @@ avalanche conditions.
   “next song” and “speed”.
 - React Native (Expo), Android first; iOS later from the same code.
 
-> **Status: 0.1 — foundation.** The app installs, switches between English and
-> Czech, and stores and tests your Groq key. The voice assistant itself lands
-> in the next milestones — see [`docs/PLAN.md`](docs/PLAN.md).
+> **Status: 0.2 — test lab.** The app switches between English and Czech,
+> stores your Groq key, and has a test lab for each building block: the
+> on-device “Hey DropIn” wake word (screen off too), music control, a Groq
+> voice round trip, barometer and battery. Ride mode puts them together next —
+> see [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Install on Android
 
@@ -28,6 +30,7 @@ arm64 phones and is signed with a debug key for now.
 
 ```bash
 npm install
+npm run fetch-voice-deps   # sherpa-onnx + wake word model (checksum-verified, not committed)
 npm run typecheck && npm run lint && npm test
 npm run android   # builds a development build and runs it on a connected phone
 ```

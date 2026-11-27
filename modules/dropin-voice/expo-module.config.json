@@ -1,0 +1,9 @@
+{
+  "platforms": ["android", "apple"],
+  "apple": {
+    "modules": ["DropinVoiceModule"]
+  },
+  "android": {
+    "modules": ["io.github.fush1ft.dropin.voice.DropinVoiceModule"]
+  }
+}

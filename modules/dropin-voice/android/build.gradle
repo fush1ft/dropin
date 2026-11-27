@@ -1,0 +1,38 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'io.github.fush1ft.dropin.voice'
+version = '0.1.0'
+
+// sherpa-onnx (Java API classes, native libs) and the wake word model are not
+// committed; scripts/fetch-voice-deps.sh downloads and checksum-verifies them.
+def sherpaClasses = file('libs/sherpa-onnx-classes.jar')
+def sherpaNative = file('src/main/jniLibs/arm64-v8a/libsherpa-onnx-jni.so')
+def kwsModel = file('src/main/assets/kws/tokens.txt')
+if (!sherpaClasses.exists() || !sherpaNative.exists() || !kwsModel.exists()) {
+  throw new GradleException(
+    "DropIn voice dependencies are missing. Run `npm run fetch-voice-deps` from the project root first."
+  )
+}
+
+android {
+  namespace "io.github.fush1ft.dropin.voice"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+  // The model files are already compressed; storing them uncompressed lets
+  // the native code read them straight from the APK.
+  androidResources {
+    noCompress += ['onnx']
+  }
+}
+
+dependencies {
+  implementation files('libs/sherpa-onnx-classes.jar')
+}

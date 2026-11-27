@@ -1,0 +1,9 @@
+io.github.fush1ft.dropin.media.dropin-media-pngs-0 /home/user/dropin/modules/dropin-media/android/build/generated/res/pngs/release
+io.github.fush1ft.dropin.media.dropin-media-updated_navigation_xml-1 /home/user/dropin/modules/dropin-media/android/build/generated/updated_navigation_xml/release
+io.github.fush1ft.dropin.media.dropin-media-mergeReleaseResources-2 /home/user/dropin/modules/dropin-media/android/build/intermediates/incremental/release/mergeReleaseResources/merged.dir
+io.github.fush1ft.dropin.media.dropin-media-mergeReleaseResources-3 /home/user/dropin/modules/dropin-media/android/build/intermediates/incremental/release/mergeReleaseResources/stripped.dir
+io.github.fush1ft.dropin.media.dropin-media-release-4 /home/user/dropin/modules/dropin-media/android/build/intermediates/merged_res/release/mergeReleaseResources
+io.github.fush1ft.dropin.media.dropin-media-release-5 /home/user/dropin/modules/dropin-media/android/build/intermediates/packaged_res/release/packageReleaseResources
+io.github.fush1ft.dropin.media.dropin-media-main-6 /home/user/dropin/modules/dropin-media/android/src/main/res
+io.github.fush1ft.dropin.media.dropin-media-release-7 /home/user/dropin/modules/dropin-media/android/src/release/res
+gradleHome-0 /root/.gradle

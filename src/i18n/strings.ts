@@ -15,7 +15,7 @@ export const en = {
   setupLanguage: 'Language',
   rideHeading: 'Ride mode',
   rideComingSoon:
-    'Wake word, Spotify control and telemetry arrive in the next milestones. This build sets up the app and your Groq key.',
+    'Ride mode is put together in the next milestone. Until then, try each building block — wake word, music control and the Groq voice round trip — in the test lab.',
   openSettings: 'Open settings',
 
   settingsTitle: 'Settings',
@@ -42,6 +42,49 @@ export const en = {
   groqNetwork: 'Could not reach Groq. Check your connection.',
   groqHttp: 'Groq answered with an error (HTTP {status}). Try again later.',
   groqNoKey: 'Save a key before testing it.',
+
+  openLab: 'Open test lab',
+  labTitle: 'Test lab',
+  labIntro:
+    'Checks each building block on this phone before the assistant is put together. Try it with music playing in Spotify.',
+  labMusicHeading: 'Music control',
+  labMusicHint: 'Works offline and with any player, using the phone’s media keys.',
+  labMusicPrevious: 'Previous',
+  labMusicPlayPause: 'Play / pause',
+  labMusicNext: 'Next song',
+  labMusicPlaying: 'Music playing: {state}',
+  labYes: 'yes',
+  labNo: 'no',
+  labVoiceHeading: 'Voice round trip (Groq)',
+  labVoiceHint:
+    'Records {seconds} seconds, sends it to Groq speech-to-text, asks the assistant model and reads the answer aloud.',
+  labVoiceRecord: 'Record and ask',
+  labVoiceRecording: 'Listening… {seconds} s',
+  labVoiceWorking: 'Sending to Groq…',
+  labVoiceNoKey: 'Save a Groq key in Settings first.',
+  labVoiceNoMic: 'Microphone permission is needed for this test.',
+  labVoiceNoModel: 'This key has no chat model available.',
+  labVoiceHeard: 'Heard: “{text}”',
+  labVoiceAnswer: 'Answer: {text}',
+  labVoiceTimings: 'Speech-to-text {stt} ms · answer {chat} ms · model {model}',
+  labVoiceFailed: 'Failed: {reason}',
+  labSensorsHeading: 'Sensors',
+  labBarometer: 'Barometer: {value}',
+  labBarometerMissing: 'not available',
+  labBattery: 'Battery: {value} %',
+  labWakeHeading: 'Wake word “Hey DropIn”',
+  labWakeHint:
+    'Runs on the phone, no internet needed. Keeps listening with the screen off; you hear a beep when it catches “Hey DropIn”.',
+  labWakeStart: 'Start listening',
+  labWakeStop: 'Stop listening',
+  labWakeListening: 'Listening — say “Hey DropIn”.',
+  labWakeStopped: 'Not listening.',
+  labWakeCount: 'Detected {count}× · last at {time}',
+  labWakeNone: 'Nothing detected yet.',
+  labWakeAutoAsk: 'After “Hey DropIn”, record a question and ask Groq',
+  labWakeError: 'Wake word stopped: {reason}',
+  assistantSystemPrompt:
+    'You are DropIn, a voice assistant for skiers and snowboarders. Answer in English, in one or two short spoken sentences.',
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -59,7 +102,7 @@ export const cs: Strings = {
   setupLanguage: 'Jazyk',
   rideHeading: 'Režim jízdy',
   rideComingSoon:
-    'Probouzení hlasem, ovládání Spotify a telemetrie přijdou v dalších krocích. Tahle verze připraví appku a tvůj klíč ke Groqu.',
+    'Režim jízdy se složí v dalším kroku. Do té doby si jednotlivé části — probouzení, ovládání hudby a hlas přes Groq — vyzkoušej v testovací laboratoři.',
   openSettings: 'Otevřít nastavení',
 
   settingsTitle: 'Nastavení',
@@ -86,6 +129,49 @@ export const cs: Strings = {
   groqNetwork: 'Groq není dostupný. Zkontroluj připojení.',
   groqHttp: 'Groq vrátil chybu (HTTP {status}). Zkus to později.',
   groqNoKey: 'Před testem klíč nejdřív ulož.',
+
+  openLab: 'Otevřít testovací laboratoř',
+  labTitle: 'Testovací laboratoř',
+  labIntro:
+    'Ověří jednotlivé části v tomhle telefonu, než se z nich složí asistent. Zkoušej to s hudbou puštěnou ve Spotify.',
+  labMusicHeading: 'Ovládání hudby',
+  labMusicHint: 'Funguje offline a s jakýmkoli přehrávačem, přes mediální tlačítka telefonu.',
+  labMusicPrevious: 'Předchozí',
+  labMusicPlayPause: 'Přehrát / pauza',
+  labMusicNext: 'Další písnička',
+  labMusicPlaying: 'Hraje hudba: {state}',
+  labYes: 'ano',
+  labNo: 'ne',
+  labVoiceHeading: 'Hlas tam a zpět (Groq)',
+  labVoiceHint:
+    'Nahraje {seconds} sekundy, pošle je do Groqu na převod na text, zeptá se modelu asistenta a odpověď přečte nahlas.',
+  labVoiceRecord: 'Nahrát a zeptat se',
+  labVoiceRecording: 'Poslouchám… {seconds} s',
+  labVoiceWorking: 'Posílám do Groqu…',
+  labVoiceNoKey: 'Nejdřív ulož klíč ke Groqu v nastavení.',
+  labVoiceNoMic: 'Pro tenhle test je potřeba povolit mikrofon.',
+  labVoiceNoModel: 'S tímhle klíčem není dostupný žádný chatovací model.',
+  labVoiceHeard: 'Slyšel jsem: „{text}“',
+  labVoiceAnswer: 'Odpověď: {text}',
+  labVoiceTimings: 'Převod řeči {stt} ms · odpověď {chat} ms · model {model}',
+  labVoiceFailed: 'Nepovedlo se: {reason}',
+  labSensorsHeading: 'Senzory',
+  labBarometer: 'Barometr: {value}',
+  labBarometerMissing: 'není k dispozici',
+  labBattery: 'Baterie: {value} %',
+  labWakeHeading: 'Probouzení „Hey DropIn“',
+  labWakeHint:
+    'Běží přímo v telefonu, bez internetu. Poslouchá i se zhasnutým displejem; když zachytí „Hey DropIn“, pípne.',
+  labWakeStart: 'Začít poslouchat',
+  labWakeStop: 'Přestat poslouchat',
+  labWakeListening: 'Poslouchám — řekni „Hey DropIn“.',
+  labWakeStopped: 'Neposlouchám.',
+  labWakeCount: 'Zachyceno {count}× · naposledy v {time}',
+  labWakeNone: 'Zatím nic nezachyceno.',
+  labWakeAutoAsk: 'Po „Hey DropIn“ nahrát otázku a zeptat se Groqu',
+  labWakeError: 'Probouzení se zastavilo: {reason}',
+  assistantSystemPrompt:
+    'Jsi DropIn, hlasový asistent pro lyžaře a snowboardisty. Odpovídej česky, jednou nebo dvěma krátkými větami k poslechu.',
 };
 
 /** Replaces `{name}` placeholders with values from `params`. */

@@ -25,7 +25,8 @@
 | Assistant | A Groq chat model with tool calling (model picked from Groq's current list) |
 | Voice (English) | Groq Orpheus TTS |
 | Voice (Czech, and everything offline) | Platform TTS (`expo-speech`) — Groq has no Czech voice |
-| Spotify control, jump countdown audio | Native module — timing needs millisecond precision and must survive the JS thread being paused |
+| Music control (Android) | System media keys from a native module (`modules/dropin-media`) — works with Spotify and any player, offline, no Spotify SDK or developer registration |
+| Jump countdown audio, Spotify playback position | Native module — timing needs millisecond precision and must survive the JS thread being paused |
 | Weather | Open-Meteo |
 | Pistes and lifts | OpenStreetMap |
 
@@ -52,14 +53,29 @@ the React Native layer. What carries over:
 
 | # | Milestone | Target date |
 |---|---|---|
-| 1 | Technology spike on the Pixel 10a: wake word in the background with the screen off, Spotify control, Groq latency, battery | 6 Dec 2026 |
-| 2 | **Foundation** (this release): Expo project, English + Czech, Groq key storage and test, CI APK | 13 Dec 2026 |
+| 1 | **Technology spike** — test lab in the app: wake word in the background with the screen off, music control, Groq voice round trip, barometer, battery. Built; waiting for results on the Pixel 10a | 6 Dec 2026 |
+| 2 | **Foundation** — Expo project, English + Czech, Groq key storage and test, CI APK. Done in v0.1.0 | 13 Dec 2026 |
 | 3 | Voice core: wake word, Groq speech-to-text and assistant, TTS, Spotify control, offline fallback | 23 Dec 2026 |
 | 4 | Telemetry: speed, altitude, airtime, runs, day summary | 6 Jan 2027 |
 | 5 | “Preparing for jump”: beat estimate and spoken countdown | 17 Jan 2027 |
 | 6 | Search: resort info, weather, avalanche, nearest lift / hut | 24 Jan 2027 |
 | 7 | Testing on the slope, fixes | 31 Jan 2027 |
 | 8 | Final build and presentation | 7 Feb 2027 |
+
+## Wake word (“Hey DropIn”)
+
+- Model: sherpa-onnx `kws-zipformer-gigaspeech-3.3M` (English, int8, ~5 MB),
+  fetched and checksum-verified by `scripts/fetch-voice-deps.sh`.
+- Keyword tokens in `modules/dropin-voice/android/src/main/assets/kws/keywords.txt`
+  were produced with the model's own `bpe.model` (sentencepiece):
+  `HEY DROP IN → ▁HE Y ▁DR O P ▁IN`, plus the `DROPIN` variant.
+- Desk check with synthetic speech (espeak-ng, two voices) through the same
+  model and settings: 6/6 “Hey DropIn” phrases detected, 0/10 unrelated
+  phrases. The one false hit was the near-identical “hey, drop it in the box”;
+  raising the threshold to 0.3–0.4 did not remove it and started missing real
+  ones, so the default (score 1.5, threshold 0.25) stays until real-voice tests.
+- Runs in a microphone foreground service (`WakeWordService`), so it keeps
+  listening with the screen off and beeps natively on a hit.
 
 ## Risks
 

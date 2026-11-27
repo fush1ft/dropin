@@ -1,0 +1,9 @@
+{
+  "platforms": ["android", "apple"],
+  "apple": {
+    "modules": ["DropinMediaModule"]
+  },
+  "android": {
+    "modules": ["io.github.fush1ft.dropin.media.DropinMediaModule"]
+  }
+}

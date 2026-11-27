@@ -41,3 +41,10 @@ example
 # generated native folders
 /ios
 /android
+
+# On-device voice dependencies, fetched by scripts/fetch-voice-deps.sh
+.cache/
+modules/dropin-voice/android/libs/
+modules/dropin-voice/android/src/main/jniLibs/
+modules/dropin-voice/android/src/main/assets/kws/*
+!modules/dropin-voice/android/src/main/assets/kws/keywords.txt

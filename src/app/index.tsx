@@ -35,6 +35,7 @@ export default function HomeScreen() {
 
       <Card title={t('rideHeading')}>
         <Body muted>{t('rideComingSoon')}</Body>
+        <Button label={t('openLab')} variant="secondary" onPress={() => router.push('/lab')} />
       </Card>
     </ScrollView>
   );

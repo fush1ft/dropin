@@ -1,0 +1,9 @@
+io.github.fush1ft.dropin.voice.dropin-voice-pngs-0 /home/user/dropin/modules/dropin-voice/android/build/generated/res/pngs/release
+io.github.fush1ft.dropin.voice.dropin-voice-updated_navigation_xml-1 /home/user/dropin/modules/dropin-voice/android/build/generated/updated_navigation_xml/release
+io.github.fush1ft.dropin.voice.dropin-voice-mergeReleaseResources-2 /home/user/dropin/modules/dropin-voice/android/build/intermediates/incremental/release/mergeReleaseResources/merged.dir
+io.github.fush1ft.dropin.voice.dropin-voice-mergeReleaseResources-3 /home/user/dropin/modules/dropin-voice/android/build/intermediates/incremental/release/mergeReleaseResources/stripped.dir
+io.github.fush1ft.dropin.voice.dropin-voice-release-4 /home/user/dropin/modules/dropin-voice/android/build/intermediates/merged_res/release/mergeReleaseResources
+io.github.fush1ft.dropin.voice.dropin-voice-release-5 /home/user/dropin/modules/dropin-voice/android/build/intermediates/packaged_res/release/packageReleaseResources
+io.github.fush1ft.dropin.voice.dropin-voice-main-6 /home/user/dropin/modules/dropin-voice/android/src/main/res
+io.github.fush1ft.dropin.voice.dropin-voice-release-7 /home/user/dropin/modules/dropin-voice/android/src/release/res
+gradleHome-0 /root/.gradle
