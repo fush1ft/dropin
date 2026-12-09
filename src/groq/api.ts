@@ -82,11 +82,46 @@ export function pickChatModel(available: readonly string[]): string | null {
   return available.find((id) => !/whisper|tts|orpheus|playai|guard/i.test(id)) ?? null;
 }
 
-export type AudioFile = { uri: string; name: string; type: string };
+/** A recording already read into memory (Groq caps speech-to-text uploads well above a voice command). */
+export type AudioFile = { bytes: Uint8Array; name: string; type: string };
 
-/** React Native only uploads local files given as a file:// (or content://) URI. */
-export function toUploadUri(pathOrUri: string): string {
+/** Turns a bare path into a file:// URI; real URIs are left alone. */
+export function toFileUri(pathOrUri: string): string {
   return /^[a-z]+:\/\//i.test(pathOrUri) ? pathOrUri : `file://${pathOrUri.startsWith('/') ? '' : '/'}${pathOrUri}`;
+}
+
+/**
+ * Builds a multipart/form-data body by hand. Expo SDK 58 replaces the global
+ * fetch with expo/fetch, which rejects React Native's `{ uri, name, type }`
+ * FormData parts ("Unsupported FormDataPart implementation"), so the upload is
+ * sent as plain bytes instead.
+ */
+export function buildMultipart(
+  fields: Record<string, string>,
+  file: AudioFile & { field: string },
+  boundary: string,
+): Uint8Array<ArrayBuffer> {
+  const encoder = new TextEncoder();
+  const parts: Uint8Array[] = [];
+  for (const [name, value] of Object.entries(fields)) {
+    parts.push(encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`));
+  }
+  parts.push(
+    encoder.encode(
+      `--${boundary}\r\nContent-Disposition: form-data; name="${file.field}"; filename="${file.name}"\r\n` +
+        `Content-Type: ${file.type}\r\n\r\n`,
+    ),
+  );
+  parts.push(file.bytes);
+  parts.push(encoder.encode(`\r\n--${boundary}--\r\n`));
+
+  const body = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    body.set(part, offset);
+    offset += part.length;
+  }
+  return body;
 }
 
 export async function transcribe(
@@ -95,16 +130,20 @@ export async function transcribe(
   language: 'en' | 'cs',
   options?: RequestOptions,
 ): Promise<string> {
-  const form = new FormData();
-  // React Native's FormData uploads a local file from a { uri, name, type } object.
-  form.append('file', { ...audio, uri: toUploadUri(audio.uri) } as unknown as Blob);
-  form.append('model', SPEECH_TO_TEXT_MODEL);
-  form.append('language', language);
-  form.append('response_format', 'json');
+  const boundary = `----DropInBoundary${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+  const multipart = buildMultipart(
+    { model: SPEECH_TO_TEXT_MODEL, language, response_format: 'json' },
+    { ...audio, field: 'file' },
+    boundary,
+  );
   const body = await request<{ text?: unknown }>(
     apiKey,
     '/audio/transcriptions',
-    { method: 'POST', body: form },
+    {
+      method: 'POST',
+      headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
+      body: multipart,
+    },
     { timeoutMs: 30_000, ...options },
   );
   return typeof body.text === 'string' ? body.text.trim() : '';

@@ -1,5 +1,6 @@
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import * as Battery from 'expo-battery';
+import { File } from 'expo-file-system';
 import { Barometer } from 'expo-sensors';
 import { useEventListener } from 'expo';
 import * as Speech from 'expo-speech';
@@ -10,7 +11,7 @@ import DropinMedia from '../../modules/dropin-media/src/DropinMediaModule';
 import type { MediaAction } from '../../modules/dropin-media/src/DropinMedia.types';
 import type { WakeWordStatus } from '../../modules/dropin-voice/src/DropinVoice.types';
 import DropinVoice from '../../modules/dropin-voice/src/DropinVoiceModule';
-import { chat, GroqError, listModels, pickChatModel, transcribe } from '@/groq/api';
+import { chat, GroqError, listModels, pickChatModel, toFileUri, transcribe } from '@/groq/api';
 import { useSettings } from '@/settings/settings-context';
 import { Body, Button, Card } from '@/ui/components';
 import { usePalette } from '@/ui/theme';
@@ -160,7 +161,8 @@ export default function LabScreen() {
       setVoice({ phase: 'working' });
       stage = 'labStageStt';
       const sttStart = Date.now();
-      const heard = await transcribe(key, { uri, name: 'question.m4a', type: 'audio/mp4' }, language);
+      const bytes = new Uint8Array(await new File(toFileUri(uri)).arrayBuffer());
+      const heard = await transcribe(key, { bytes, name: 'question.m4a', type: 'audio/mp4' }, language);
       const sttMs = Date.now() - sttStart;
 
       stage = 'labStageModels';

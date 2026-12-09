@@ -1,4 +1,4 @@
-import { chat, GroqError, listModels, pickChatModel, toUploadUri, transcribe } from '../api';
+import { buildMultipart, chat, GroqError, listModels, pickChatModel, toFileUri, transcribe } from '../api';
 import { GROQ_BASE_URL } from '../client';
 
 const jsonResponse = (status: number, body: unknown) =>
@@ -67,27 +67,50 @@ describe('chat', () => {
   });
 });
 
+describe('buildMultipart', () => {
+  it('encodes text fields and the file exactly as multipart/form-data', () => {
+    const body = buildMultipart(
+      { model: 'whisper', language: 'cs' },
+      { field: 'file', name: 'q.m4a', type: 'audio/mp4', bytes: new Uint8Array([0, 255, 10]) },
+      'B',
+    );
+    const head = new TextEncoder().encode(
+      '--B\r\nContent-Disposition: form-data; name="model"\r\n\r\nwhisper\r\n' +
+        '--B\r\nContent-Disposition: form-data; name="language"\r\n\r\ncs\r\n' +
+        '--B\r\nContent-Disposition: form-data; name="file"; filename="q.m4a"\r\nContent-Type: audio/mp4\r\n\r\n',
+    );
+    const tail = new TextEncoder().encode('\r\n--B--\r\n');
+    expect(Array.from(body)).toEqual([...head, 0, 255, 10, ...tail]);
+  });
+});
+
 describe('transcribe', () => {
-  it('uploads the recording to the Whisper endpoint with the app language', async () => {
+  it('posts the recording bytes as multipart with the app language', async () => {
     const fetchImpl = jest.fn(async () => jsonResponse(200, { text: ' next song ' }));
 
     await expect(
-      transcribe('gsk', { uri: 'file:///rec.m4a', name: 'rec.m4a', type: 'audio/mp4' }, 'cs', { fetchImpl }),
+      transcribe('gsk', { bytes: new Uint8Array([1, 2, 3]), name: 'rec.m4a', type: 'audio/mp4' }, 'cs', { fetchImpl }),
     ).resolves.toBe('next song');
 
     const [url, init] = callOf(fetchImpl);
     expect(url).toBe(`${GROQ_BASE_URL}/audio/transcriptions`);
-    const form = init.body as FormData;
-    expect(form.get('model')).toBe('whisper-large-v3-turbo');
-    expect(form.get('language')).toBe('cs');
+    const contentType = (init.headers as Record<string, string>)['Content-Type'];
+    const boundary = /^multipart\/form-data; boundary=(.+)$/.exec(contentType)?.[1];
+    expect(boundary).toBeTruthy();
+    const text = new TextDecoder().decode(init.body as Uint8Array);
+    expect(text.startsWith(`--${boundary}\r\n`)).toBe(true);
+    expect(text).toContain('name="model"\r\n\r\nwhisper-large-v3-turbo\r\n');
+    expect(text).toContain('name="language"\r\n\r\ncs\r\n');
+    expect(text).toContain('name="file"; filename="rec.m4a"\r\nContent-Type: audio/mp4');
+    expect(text.endsWith(`--${boundary}--\r\n`)).toBe(true);
   });
 });
 
-describe('toUploadUri', () => {
+describe('toFileUri', () => {
   it('adds file:// to bare paths and keeps real URIs', () => {
-    expect(toUploadUri('/data/user/0/app/cache/rec.m4a')).toBe('file:///data/user/0/app/cache/rec.m4a');
-    expect(toUploadUri('file:///data/rec.m4a')).toBe('file:///data/rec.m4a');
-    expect(toUploadUri('content://media/1')).toBe('content://media/1');
+    expect(toFileUri('/data/user/0/app/cache/rec.m4a')).toBe('file:///data/user/0/app/cache/rec.m4a');
+    expect(toFileUri('file:///data/rec.m4a')).toBe('file:///data/rec.m4a');
+    expect(toFileUri('content://media/1')).toBe('content://media/1');
   });
 });
 

@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -152,6 +153,10 @@ export default function SettingsScreen() {
           </Body>
         )}
       </Card>
+
+      <Body muted style={styles.version}>
+        {t('appVersion', { version: Constants.expoConfig?.version ?? '?' })}
+      </Body>
     </ScrollView>
   );
 }
@@ -178,6 +183,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   radioDot: { width: 10, height: 10, borderRadius: 5 },
+  version: { textAlign: 'center' },
   input: {
     minHeight: 48,
     borderWidth: 1.5,

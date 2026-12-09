@@ -42,6 +42,7 @@ export const en = {
   groqNetwork: 'Could not reach Groq. Check your connection.',
   groqHttp: 'Groq answered with an error (HTTP {status}). Try again later.',
   groqNoKey: 'Save a key before testing it.',
+  appVersion: 'DropIn version {version}',
 
   openLab: 'Open test lab',
   labTitle: 'Test lab',
@@ -136,6 +137,7 @@ export const cs: Strings = {
   groqNetwork: 'Groq není dostupný. Zkontroluj připojení.',
   groqHttp: 'Groq vrátil chybu (HTTP {status}). Zkus to později.',
   groqNoKey: 'Před testem klíč nejdřív ulož.',
+  appVersion: 'DropIn verze {version}',
 
   openLab: 'Otevřít testovací laboratoř',
   labTitle: 'Testovací laboratoř',
