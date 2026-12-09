@@ -48,3 +48,7 @@ modules/dropin-voice/android/libs/
 modules/dropin-voice/android/src/main/jniLibs/
 modules/dropin-voice/android/src/main/assets/kws/*
 !modules/dropin-voice/android/src/main/assets/kws/keywords.txt
+
+# Gradle output of the local Expo modules
+modules/*/android/build/
+modules/*/android/.cxx/
