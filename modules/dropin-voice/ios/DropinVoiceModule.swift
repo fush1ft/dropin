@@ -14,10 +14,10 @@ public class DropinVoiceModule: Module {
 
     AsyncFunction("stopListening") {}
 
-    Function("setPaused") { (_: Bool) in }
+    Function("setAskAfterWake") { (_: Bool) in }
 
     Function("getStatus") { () -> [String: Any?] in
-      ["running": false, "paused": false, "detections": 0, "error": nil]
+      ["running": false, "askAfterWake": false, "detections": 0, "error": nil]
     }
   }
 }

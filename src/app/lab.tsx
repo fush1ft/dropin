@@ -3,27 +3,20 @@ import * as Battery from 'expo-battery';
 import { File } from 'expo-file-system';
 import { Barometer } from 'expo-sensors';
 import { useEventListener } from 'expo';
-import * as Speech from 'expo-speech';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { PermissionsAndroid, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import DropinMedia from '../../modules/dropin-media/src/DropinMediaModule';
 import type { MediaAction } from '../../modules/dropin-media/src/DropinMedia.types';
 import type { WakeWordStatus } from '../../modules/dropin-voice/src/DropinVoice.types';
 import DropinVoice from '../../modules/dropin-voice/src/DropinVoiceModule';
-import { chat, GroqError, listModels, pickChatModel, toFileUri, transcribe } from '@/groq/api';
+import { toFileUri } from '@/groq/api';
 import { useSettings } from '@/settings/settings-context';
 import { Body, Button, Card } from '@/ui/components';
 import { usePalette } from '@/ui/theme';
+import { askGroq, describeError, getVoiceState, isVoiceBusy, setVoiceState, subscribeVoiceState } from '@/voice/ask';
 
 const RECORD_SECONDS = 4;
-
-type VoiceState =
-  | { phase: 'idle' }
-  | { phase: 'recording'; secondsLeft: number }
-  | { phase: 'working' }
-  | { phase: 'done'; heard: string; answer: string; sttMs: number; chatMs: number; model: string }
-  | { phase: 'error'; message: string };
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -33,16 +26,12 @@ export default function LabScreen() {
   const palette = usePalette();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [musicActive, setMusicActive] = useState<boolean | null>(null);
-  const [voice, setVoice] = useState<VoiceState>({ phase: 'idle' });
+  const voice = useSyncExternalStore(subscribeVoiceState, getVoiceState);
   const [pressure, setPressure] = useState<number | null | undefined>(undefined);
   const [battery, setBattery] = useState<number | null>(null);
-  const chatModel = useRef<string | null>(null);
   const [wake, setWake] = useState<WakeWordStatus | null>(null);
   const [lastWake, setLastWake] = useState<{ count: number; time: string } | null>(null);
-  const [autoAsk, setAutoAsk] = useState(false);
   const [wakeError, setWakeError] = useState<string | null>(null);
-  const autoAskRef = useRef(false);
-  const busyRef = useRef(false);
 
   useEffect(() => {
     const poll = () => {
@@ -94,16 +83,6 @@ export default function LabScreen() {
     DropinMedia.sendMediaKey(action).catch(() => undefined);
   };
 
-  const describeError = (error: unknown): string => {
-    if (error instanceof GroqError) {
-      if (error.kind === 'invalid-key') return t('groqInvalidKey');
-      if (error.kind === 'http') return t('groqHttp', { status: error.status ?? 0 });
-      if (error.kind === 'timeout') return t('groqTimeout');
-      return error.message && error.message !== 'Groq network' ? t('groqNetworkDetail', { detail: error.message }) : t('groqNetwork');
-    }
-    return error instanceof Error ? error.message : String(error);
-  };
-
   const toggleWake = async () => {
     if (wake?.running) {
       await DropinVoice.stopListening();
@@ -120,81 +99,44 @@ export default function LabScreen() {
       await PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS').catch(() => undefined);
     }
     await DropinVoice.startListening().catch((error: unknown) =>
-      setWakeError(t('labVoiceFailed', { reason: describeError(error) })),
+      setWakeError(t('labVoiceFailed', { reason: describeError(error, language) })),
     );
   };
 
   const runVoiceTest = async () => {
-    busyRef.current = true;
+    if (isVoiceBusy()) return;
     try {
-      await askOnce();
-    } finally {
-      busyRef.current = false;
-    }
-  };
-
-  const askOnce = async () => {
-    const key = await settings.readGroqKey();
-    if (!key) {
-      setVoice({ phase: 'error', message: t('labVoiceNoKey') });
-      return;
-    }
-    const permission = await AudioModule.requestRecordingPermissionsAsync();
-    if (!permission.granted) {
-      setVoice({ phase: 'error', message: t('labVoiceNoMic') });
-      return;
-    }
-    let stage: 'labStageRecording' | 'labStageStt' | 'labStageModels' | 'labStageChat' = 'labStageRecording';
-    try {
+      const permission = await AudioModule.requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        setVoiceState({ phase: 'error', message: t('labVoiceNoMic') });
+        return;
+      }
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
       await recorder.prepareToRecordAsync();
       recorder.record();
       for (let left = RECORD_SECONDS; left > 0; left--) {
-        setVoice({ phase: 'recording', secondsLeft: left });
+        setVoiceState({ phase: 'recording', secondsLeft: left });
         await wait(1000);
       }
       await recorder.stop();
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
-      const uri = recorder.uri;
-      if (!uri) throw new Error('No recording');
-
-      setVoice({ phase: 'working' });
-      stage = 'labStageStt';
-      const sttStart = Date.now();
-      const bytes = new Uint8Array(await new File(toFileUri(uri)).arrayBuffer());
-      const heard = await transcribe(key, { bytes, name: 'question.m4a', type: 'audio/mp4' }, language);
-      const sttMs = Date.now() - sttStart;
-
-      stage = 'labStageModels';
-      if (!chatModel.current) chatModel.current = pickChatModel(await listModels(key));
-      const model = chatModel.current;
-      if (!model) {
-        setVoice({ phase: 'error', message: t('labVoiceNoModel') });
-        return;
-      }
-      stage = 'labStageChat';
-      const chatStart = Date.now();
-      const answer = await chat(key, model, [
-        { role: 'system', content: t('assistantSystemPrompt') },
-        { role: 'user', content: heard || '…' },
-      ]);
-      const chatMs = Date.now() - chatStart;
-
-      setVoice({ phase: 'done', heard, answer, sttMs, chatMs, model });
-      if (answer) Speech.speak(answer, { language: language === 'cs' ? 'cs-CZ' : 'en-US' });
     } catch (error) {
-      setVoice({ phase: 'error', message: t('labVoiceFailedAt', { stage: t(stage), reason: describeError(error) }) });
+      setVoiceState({
+        phase: 'error',
+        message: t('labVoiceFailedAt', { stage: t('labStageRecording'), reason: describeError(error, language) }),
+      });
+      return;
     }
+    await askGroq(async () => {
+      if (!recorder.uri) throw new Error('No recording');
+      const bytes = new Uint8Array(await new File(toFileUri(recorder.uri)).arrayBuffer());
+      return { bytes, name: 'question.m4a', type: 'audio/mp4' };
+    }, language);
   };
 
-  useEventListener(DropinVoice, 'onWakeWord', ({ count, timestamp }) => {
-    setLastWake({ count, time: new Date(timestamp).toLocaleTimeString() });
-    if (autoAskRef.current && !busyRef.current) {
-      // Hand the microphone from the wake word listener to the recorder and back.
-      DropinVoice.setPaused(true);
-      runVoiceTest().finally(() => DropinVoice.setPaused(false));
-    }
-  });
+  useEventListener(DropinVoice, 'onWakeWord', ({ count, timestamp }) =>
+    setLastWake({ count, time: new Date(timestamp).toLocaleTimeString() }),
+  );
 
   const busy = voice.phase === 'recording' || voice.phase === 'working';
 
@@ -261,10 +203,10 @@ export default function LabScreen() {
         <View style={styles.switchRow}>
           <Body style={styles.flex}>{t('labWakeAutoAsk')}</Body>
           <Switch
-            value={autoAsk}
+            value={wake?.askAfterWake ?? false}
             onValueChange={(value) => {
-              autoAskRef.current = value;
-              setAutoAsk(value);
+              DropinVoice.setAskAfterWake(value);
+              setWake(DropinVoice.getStatus());
             }}
           />
         </View>

@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 
 import { SettingsProvider, useSettings } from '@/settings/settings-context';
 import { usePalette } from '@/ui/theme';
+import '@/voice/question-task'; // registers the headless task
 
 SplashScreen.preventAutoHideAsync();
 

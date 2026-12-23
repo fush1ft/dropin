@@ -23,6 +23,9 @@ import com.k2fsa.sherpa.onnx.KeywordSpotter
 import com.k2fsa.sherpa.onnx.KeywordSpotterConfig
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /**
  * Foreground service that listens for "Hey DropIn" with sherpa-onnx keyword
@@ -79,21 +82,8 @@ class WakeWordService : Service() {
       check(record.state == AudioRecord.STATE_INITIALIZED) { "Microphone could not be opened" }
 
       val buffer = ShortArray(CHUNK_SAMPLES)
-      var recording = false
+      record.startRecording()
       while (active) {
-        if (WakeWordState.paused) {
-          if (recording) {
-            record.stop()
-            recording = false
-            spotter.reset(stream)
-          }
-          Thread.sleep(50)
-          continue
-        }
-        if (!recording) {
-          record.startRecording()
-          recording = true
-        }
         val read = record.read(buffer, 0, buffer.size)
         if (read <= 0) continue
         stream.acceptWaveform(FloatArray(read) { buffer[it] / 32768f }, SAMPLE_RATE)
@@ -104,10 +94,11 @@ class WakeWordService : Service() {
             // The stream must be reset right after a hit, or it fires again.
             spotter.reset(stream)
             onDetected(keyword)
+            if (WakeWordState.askAfterWake) recordQuestion(record)
           }
         }
       }
-      if (recording) record.stop()
+      record.stop()
       stream.release()
     } catch (error: Throwable) {
       Log.e(TAG, "Wake word listening failed", error)
@@ -117,6 +108,36 @@ class WakeWordService : Service() {
       record?.release()
       spotter?.release()
     }
+  }
+
+  /**
+   * Records the question from the microphone this service already holds, so it
+   * works with the screen off. ponytail: fixed length, stop at silence next.
+   */
+  private fun recordQuestion(record: AudioRecord) {
+    val pcm = ShortArray(SAMPLE_RATE * QUESTION_SECONDS)
+    var filled = 0
+    while (active && filled < pcm.size) {
+      val read = record.read(pcm, filled, minOf(CHUNK_SAMPLES, pcm.size - filled))
+      if (read < 0) throw IllegalStateException("Recording the question failed ($read)")
+      filled += read
+    }
+    if (!active) return
+    val file = File(cacheDir, "question.wav")
+    file.writeBytes(wav(pcm))
+    Log.i(TAG, "Recorded a question")
+    WakeWordState.onQuestion?.invoke(file)
+  }
+
+  /** 16-bit mono PCM with a standard 44-byte WAV header. */
+  private fun wav(pcm: ShortArray): ByteArray {
+    val dataSize = pcm.size * 2
+    return ByteBuffer.allocate(44 + dataSize).order(ByteOrder.LITTLE_ENDIAN).apply {
+      put("RIFF".toByteArray()).putInt(36 + dataSize).put("WAVEfmt ".toByteArray())
+      putInt(16).putShort(1).putShort(1).putInt(SAMPLE_RATE).putInt(SAMPLE_RATE * 2).putShort(2).putShort(16)
+      put("data".toByteArray()).putInt(dataSize)
+      asShortBuffer().put(pcm)
+    }.array()
   }
 
   private fun onDetected(keyword: String) {
@@ -190,6 +211,7 @@ class WakeWordService : Service() {
     private const val NOTIFICATION_ID = 4201
     private const val SAMPLE_RATE = 16000
     private const val CHUNK_SAMPLES = SAMPLE_RATE / 10 // 100 ms
+    private const val QUESTION_SECONDS = 4
     private const val MODEL_DIR = "kws"
     const val ACTION_STOP = "io.github.fush1ft.dropin.voice.STOP"
   }

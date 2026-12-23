@@ -12,7 +12,7 @@ export type DropinVoiceModuleEvents = {
 
 export type WakeWordStatus = {
   running: boolean;
-  paused: boolean;
+  askAfterWake: boolean;
   detections: number;
   error: string | null;
 };

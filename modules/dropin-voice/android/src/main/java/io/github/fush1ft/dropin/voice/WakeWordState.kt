@@ -1,5 +1,6 @@
 package io.github.fush1ft.dropin.voice
 
+import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -10,8 +11,9 @@ import java.util.concurrent.atomic.AtomicInteger
 object WakeWordState {
   @Volatile var listener: ((keyword: String, timestampMs: Long, count: Int) -> Unit)? = null
   @Volatile var running = false
-  /** While paused the service releases the microphone so the app can record a command. */
-  @Volatile var paused = false
+  /** Record a question after each wake word and pass its file to [onQuestion]. */
+  @Volatile var askAfterWake = false
+  @Volatile var onQuestion: ((file: File) -> Unit)? = null
   @Volatile var lastError: String? = null
   val detections = AtomicInteger(0)
 }

@@ -6,8 +6,8 @@ declare class DropinVoiceModule extends NativeModule<DropinVoiceModuleEvents> {
   /** Starts the on-device "Hey DropIn" listener as a foreground service. Call while the app is on screen. */
   startListening(): Promise<void>;
   stopListening(): Promise<void>;
-  /** Releases (true) or retakes (false) the microphone, e.g. while recording a command. */
-  setPaused(paused: boolean): void;
+  /** After the wake word, record a question and hand it to the "DropInQuestion" headless task. */
+  setAskAfterWake(enabled: boolean): void;
   getStatus(): WakeWordStatus;
 }
 

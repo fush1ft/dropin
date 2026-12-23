@@ -46,8 +46,9 @@ example
 .cache/
 modules/dropin-voice/android/libs/
 modules/dropin-voice/android/src/main/jniLibs/
-modules/dropin-voice/android/src/main/assets/kws/*
-!modules/dropin-voice/android/src/main/assets/kws/keywords.txt
+# (by name, without a "!" exception for keywords.txt: rsync's .gitignore filter does not support those)
+modules/dropin-voice/android/src/main/assets/kws/*.onnx
+modules/dropin-voice/android/src/main/assets/kws/tokens.txt
 
 # Gradle output of the local Expo modules
 modules/*/android/build/
