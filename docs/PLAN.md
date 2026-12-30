@@ -53,9 +53,9 @@ the React Native layer. What carries over:
 
 | # | Milestone | Target date |
 |---|---|---|
-| 1 | **Technology spike** — test lab in the app: wake word in the background with the screen off, music control, Groq voice round trip, barometer, battery. Built; waiting for results on the Pixel 10a | 6 Dec 2026 |
+| 1 | **Technology spike** — test lab in the app: wake word in the background with the screen off, music control, Groq voice round trip, barometer, battery. Voice confirmed on the Pixel 10a with the screen off; battery in the cold still to measure | 6 Dec 2026 |
 | 2 | **Foundation** — Expo project, English + Czech, Groq key storage and test, CI APK. Done in v0.1.0 | 13 Dec 2026 |
-| 3 | Voice core: wake word, Groq speech-to-text and assistant, TTS, Spotify control, offline fallback | 23 Dec 2026 |
+| 3 | Voice core: wake word, Groq speech-to-text and assistant, TTS, Spotify control, offline fallback. In progress: all but the offline fallback is built (0.3.0) | 23 Dec 2026 |
 | 4 | Telemetry: speed, altitude, airtime, runs, day summary | 6 Jan 2027 |
 | 5 | “Preparing for jump”: beat estimate and spoken countdown | 17 Jan 2027 |
 | 6 | Search: resort info, weather, avalanche, nearest lift / hut | 24 Jan 2027 |
@@ -76,6 +76,18 @@ the React Native layer. What carries over:
   ones, so the default (score 1.5, threshold 0.25) stays until real-voice tests.
 - Runs in a microphone foreground service (`WakeWordService`), so it keeps
   listening with the screen off and beeps natively on a hit.
+
+## End of the question
+
+- Silero VAD (~640 KB, through sherpa-onnx) stops the recording after 0.8 s of
+  silence, or after 10 s. If nobody speaks within 4 s, nothing is sent to Groq.
+- Desk check on the wake word model's sample recordings, in the same loop as
+  `WakeWordService`: recording stopped about 0.5–1.5 s after the last word, also
+  with synthetic wind noise 10 dB below the speech. Noise alone never counted as
+  speech. With white noise as loud as the voice it cut off early or missed the
+  speech, so a mic inside the helmet matters.
+- The music is turned down with "may duck" audio focus from the wake word until
+  the headless task ends, i.e. until the answer has been spoken.
 
 ## Risks
 

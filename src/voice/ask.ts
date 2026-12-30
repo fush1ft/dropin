@@ -1,6 +1,16 @@
 import * as Speech from 'expo-speech';
 
-import { chat, GroqError, listModels, pickChatModel, transcribe, type AudioFile } from '@/groq/api';
+import DropinMedia from '../../modules/dropin-media/src/DropinMediaModule';
+import {
+  chat,
+  GroqError,
+  listModels,
+  pickChatModel,
+  transcribe,
+  type AudioFile,
+  type Tool,
+  type ToolCall,
+} from '@/groq/api';
 import { stringsFor, type Language } from '@/i18n/language';
 import { format, type StringKey } from '@/i18n/strings';
 import { loadGroqKey } from '@/settings/storage';
@@ -33,8 +43,43 @@ export function subscribeVoiceState(listener: () => void) {
 
 export const isVoiceBusy = () => state.phase === 'recording' || state.phase === 'working';
 
-export function speak(text: string, language: Language) {
-  Speech.speak(text, { language: language === 'cs' ? 'cs-CZ' : 'en-US' });
+/** Resolves when the speech ends, however it ends. */
+export function speak(text: string, language: Language): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => resolve();
+    Speech.speak(text, {
+      language: language === 'cs' ? 'cs-CZ' : 'en-US',
+      onDone: done,
+      onStopped: done,
+      onError: done,
+    });
+  });
+}
+
+/** Actions the assistant can take, with the label shown afterwards. */
+const MUSIC_ACTIONS = {
+  next: 'labMusicNext',
+  previous: 'labMusicPrevious',
+  play: 'labMusicPlayPause',
+  pause: 'labMusicPlayPause',
+} as const satisfies Record<string, StringKey>;
+
+type MusicAction = keyof typeof MUSIC_ACTIONS;
+
+const MUSIC_TOOL: Tool = {
+  name: 'control_music',
+  description: 'Controls the music playing on the phone: next song, previous song, play (resume) or pause (stop).',
+  parameters: {
+    type: 'object',
+    properties: { action: { type: 'string', enum: Object.keys(MUSIC_ACTIONS) } },
+    required: ['action'],
+  },
+};
+
+function musicActionFrom(toolCalls: ToolCall[]): MusicAction | undefined {
+  const call = toolCalls.find(({ name }) => name === MUSIC_TOOL.name);
+  const action = (call?.args as { action?: unknown } | null | undefined)?.action;
+  return typeof action === 'string' && Object.hasOwn(MUSIC_ACTIONS, action) ? (action as MusicAction) : undefined;
 }
 
 export function describeError(error: unknown, language: Language): string {
@@ -50,7 +95,7 @@ export function describeError(error: unknown, language: Language): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Recording → Groq speech-to-text → assistant → spoken answer. Failures end up in the voice state. */
+/** Recording → Groq speech-to-text → assistant → music control or a spoken answer. Failures end up in the voice state. */
 export async function askGroq(readAudio: () => Promise<AudioFile>, language: Language): Promise<void> {
   const strings = stringsFor(language);
   let stage: StringKey = 'labStageRecording';
@@ -77,12 +122,29 @@ export async function askGroq(readAudio: () => Promise<AudioFile>, language: Lan
 
     stage = 'labStageChat';
     const chatStart = Date.now();
-    const answer = await chat(key, chatModel, [
-      { role: 'system', content: strings.assistantSystemPrompt },
-      { role: 'user', content: heard || '…' },
-    ]);
-    setVoiceState({ phase: 'done', heard, answer, sttMs, chatMs: Date.now() - chatStart, model: chatModel });
-    if (answer) speak(answer, language);
+    const reply = await chat(
+      key,
+      chatModel,
+      [
+        { role: 'system', content: strings.assistantSystemPrompt },
+        { role: 'user', content: heard || '…' },
+      ],
+      { tools: [MUSIC_TOOL] },
+    );
+    const timings = { sttMs, chatMs: Date.now() - chatStart, model: chatModel };
+
+    const action = musicActionFrom(reply.toolCalls);
+    if (action) {
+      stage = 'labStageMusic';
+      await DropinMedia.sendMediaKey(action);
+      // Not spoken: the music itself is the answer.
+      setVoiceState({ phase: 'done', heard, answer: strings[MUSIC_ACTIONS[action]], ...timings });
+    } else if (reply.content) {
+      setVoiceState({ phase: 'done', heard, answer: reply.content, ...timings });
+      await speak(reply.content, language);
+    } else {
+      setVoiceState({ phase: 'error', message: strings.voiceNotUnderstood });
+    }
   } catch (error) {
     setVoiceState({
       phase: 'error',

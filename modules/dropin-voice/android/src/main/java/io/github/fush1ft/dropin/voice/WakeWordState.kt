@@ -13,7 +13,8 @@ object WakeWordState {
   @Volatile var running = false
   /** Record a question after each wake word and pass its file to [onQuestion]. */
   @Volatile var askAfterWake = false
-  @Volatile var onQuestion: ((file: File) -> Unit)? = null
+  /** Must call `done` once the question is dealt with; the music stays quiet until then. */
+  @Volatile var onQuestion: ((file: File, done: () -> Unit) -> Unit)? = null
   @Volatile var lastError: String? = null
   val detections = AtomicInteger(0)
 }

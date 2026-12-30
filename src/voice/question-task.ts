@@ -27,7 +27,7 @@ export async function handleQuestion({ uri }: { uri: string }): Promise<void> {
     return { bytes, name: 'question.wav', type: 'audio/wav' };
   }, language);
   const result = getVoiceState();
-  if (result.phase === 'error') speak(result.message, language);
+  if (result.phase === 'error') await speak(result.message, language);
 }
 
 /** Must match QUESTION_TASK in DropinVoiceModule.kt. */

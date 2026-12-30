@@ -35,13 +35,42 @@ describe('chat', () => {
   it('posts the conversation and returns the first answer', async () => {
     const fetchImpl = jest.fn(async () => jsonResponse(200, { choices: [{ message: { content: ' Hi! ' } }] }));
 
-    await expect(chat('gsk', 'm', [{ role: 'user', content: 'Hello' }], { fetchImpl })).resolves.toBe('Hi!');
+    await expect(chat('gsk', 'm', [{ role: 'user', content: 'Hello' }], { fetchImpl })).resolves.toEqual({
+      content: 'Hi!',
+      toolCalls: [],
+    });
 
     const [url, init] = callOf(fetchImpl);
     expect(url).toBe(`${GROQ_BASE_URL}/chat/completions`);
     expect(init.method).toBe('POST');
     expect(init.headers).toEqual({ 'Content-Type': 'application/json', Authorization: 'Bearer gsk' });
     expect(JSON.parse(init.body as string)).toMatchObject({ model: 'm', messages: [{ role: 'user', content: 'Hello' }] });
+  });
+
+  it('offers tools and returns the calls the model made', async () => {
+    const call = (name: string, args: string) => ({ id: 'x', type: 'function', function: { name, arguments: args } });
+    const message = { content: null, tool_calls: [call('control_music', '{"action":"next"}'), call('broken', '{')] };
+    const fetchImpl = jest.fn(async () => jsonResponse(200, { choices: [{ message }] }));
+    const tools = [{ name: 'control_music', description: 'd', parameters: { type: 'object' } }];
+
+    await expect(chat('gsk', 'm', [], { fetchImpl, tools })).resolves.toEqual({
+      content: '',
+      toolCalls: [
+        { name: 'control_music', args: { action: 'next' } },
+        { name: 'broken', args: null },
+      ],
+    });
+    expect(JSON.parse(callOf(fetchImpl)[1].body as string).tools).toEqual([{ type: 'function', function: tools[0] }]);
+  });
+
+  it('keeps gpt-oss reasoning short, and only gpt-oss, since other models reject the setting', async () => {
+    const effort = async (model: string) => {
+      const fetchImpl = jest.fn(async () => jsonResponse(200, {}));
+      await chat('gsk', model, [], { fetchImpl });
+      return JSON.parse(callOf(fetchImpl)[1].body as string).reasoning_effort;
+    };
+    await expect(effort('openai/gpt-oss-20b')).resolves.toBe('low');
+    await expect(effort('llama-3.1-8b-instant')).resolves.toBeUndefined();
   });
 
   it('reports server errors with the status', async () => {

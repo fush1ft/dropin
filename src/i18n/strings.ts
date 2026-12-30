@@ -74,6 +74,8 @@ export const en = {
   labStageStt: 'speech-to-text',
   labStageModels: 'model list',
   labStageChat: 'answer',
+  labStageMusic: 'music control',
+  voiceNotUnderstood: 'I did not catch that, try again.',
   groqTimeout: 'Groq did not answer in time.',
   groqNetworkDetail: 'Could not reach Groq ({detail}).',
   labSensorsHeading: 'Sensors',
@@ -89,10 +91,10 @@ export const en = {
   labWakeStopped: 'Not listening.',
   labWakeCount: 'Detected {count}× · last at {time}',
   labWakeNone: 'Nothing detected yet.',
-  labWakeAutoAsk: 'After “Hey DropIn”, record a question and ask Groq',
+  labWakeAutoAsk: 'After “Hey DropIn”, record a question or command and send it to Groq',
   labWakeError: 'Wake word stopped: {reason}',
   assistantSystemPrompt:
-    'You are DropIn, a voice assistant for skiers and snowboarders. Answer in English, in one or two short spoken sentences.',
+    'You are DropIn, a voice assistant for skiers and snowboarders. Answer in English, in one or two short spoken sentences. To control the music, call control_music instead of answering.',
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -169,6 +171,8 @@ export const cs: Strings = {
   labStageStt: 'převod řeči',
   labStageModels: 'seznam modelů',
   labStageChat: 'odpověď',
+  labStageMusic: 'ovládání hudby',
+  voiceNotUnderstood: 'Nerozuměl jsem, zkus to znovu.',
   groqTimeout: 'Groq neodpověděl včas.',
   groqNetworkDetail: 'Groq není dostupný ({detail}).',
   labSensorsHeading: 'Senzory',
@@ -184,10 +188,10 @@ export const cs: Strings = {
   labWakeStopped: 'Neposlouchám.',
   labWakeCount: 'Zachyceno {count}× · naposledy v {time}',
   labWakeNone: 'Zatím nic nezachyceno.',
-  labWakeAutoAsk: 'Po „Hey DropIn“ nahrát otázku a zeptat se Groqu',
+  labWakeAutoAsk: 'Po „Hey DropIn“ nahrát otázku nebo příkaz a poslat ho do Groqu',
   labWakeError: 'Probouzení se zastavilo: {reason}',
   assistantSystemPrompt:
-    'Jsi DropIn, hlasový asistent pro lyžaře a snowboardisty. Odpovídej česky, jednou nebo dvěma krátkými větami k poslechu.',
+    'Jsi DropIn, hlasový asistent pro lyžaře a snowboardisty. Odpovídej česky, jednou nebo dvěma krátkými větami k poslechu. Hudbu ovládej voláním control_music, ne odpovědí.',
 };
 
 /** Replaces `{name}` placeholders with values from `params`. */

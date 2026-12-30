@@ -13,15 +13,14 @@ avalanche conditions.
   “next song” and “speed”.
 - React Native (Expo), Android first; iOS later from the same code.
 
-> **Status: 0.2 — test lab.** The app switches between English and Czech,
-> stores your Groq key, and has a test lab for each building block: the
-> on-device “Hey DropIn” wake word (screen off too), music control, a Groq
-> voice round trip, barometer and battery. Ride mode puts them together next —
-> see [`docs/PLAN.md`](docs/PLAN.md).
+> **Status: 0.3 — test lab.** Say “Hey DropIn, next song” and the music skips,
+> or ask a question and hear the answer, with the screen off too. The app also
+> has a test lab for each building block. Offline commands and ride mode come
+> next — see [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Install on Android
 
-Every push to `main` builds an APK in
+Every push to `main` or `dev` builds an APK in
 [Actions → CI](../../actions/workflows/ci.yml) (artifact `dropin-apk`), and
 tagged versions are published under [Releases](../../releases). The APK is for
 arm64 phones and is signed with a debug key for now.

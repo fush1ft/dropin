@@ -151,22 +151,52 @@ export async function transcribe(
 
 export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
+export type Tool = { name: string; description: string; parameters: object };
+
+/** `args` is whatever JSON the model wrote (null if unreadable): check it before use. */
+export type ToolCall = { name: string; args: unknown };
+
+export type ChatReply = { content: string; toolCalls: ToolCall[] };
+
+function parseJson(text: string | undefined): unknown {
+  try {
+    return JSON.parse(text ?? '');
+  } catch {
+    return null;
+  }
+}
+
 export async function chat(
   apiKey: string,
   model: string,
   messages: ChatMessage[],
-  options?: RequestOptions,
-): Promise<string> {
-  const body = await request<{ choices?: { message?: { content?: unknown } }[] }>(
+  { tools, ...options }: RequestOptions & { tools?: Tool[] } = {},
+): Promise<ChatReply> {
+  type Message = { content?: unknown; tool_calls?: { function?: { name?: string; arguments?: string } }[] };
+  const body = await request<{ choices?: { message?: Message }[] }>(
     apiKey,
     '/chat/completions',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, messages, temperature: 0.3, max_completion_tokens: 200 }),
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: 0.3,
+        max_completion_tokens: 200,
+        // Reasoning counts towards the token limit; other models answer 400 to "low".
+        reasoning_effort: model.startsWith('openai/gpt-oss') ? 'low' : undefined,
+        tools: tools?.map((tool) => ({ type: 'function', function: tool })),
+      }),
     },
     options,
   );
-  const content = body.choices?.[0]?.message?.content;
-  return typeof content === 'string' ? content.trim() : '';
+  const message = body.choices?.[0]?.message;
+  return {
+    content: typeof message?.content === 'string' ? message.content.trim() : '',
+    toolCalls: (message?.tool_calls ?? []).map((call) => ({
+      name: call.function?.name ?? '',
+      args: parseJson(call.function?.arguments),
+    })),
+  };
 }

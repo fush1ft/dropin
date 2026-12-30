@@ -10,6 +10,7 @@ import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.jstasks.HeadlessJsTaskConfig
 import com.facebook.react.jstasks.HeadlessJsTaskContext
+import com.facebook.react.jstasks.HeadlessJsTaskEventListener
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -79,12 +80,22 @@ class DropinVoiceModule : Module() {
    * A headless task rather than an event: React Native stops JS timers while
    * the app is off screen unless a headless task is running.
    */
-  private fun startQuestionTask(file: File) {
-    val reactContext = appContext.reactContext as? ReactContext ?: return
+  private fun startQuestionTask(file: File, done: () -> Unit) {
+    val reactContext = appContext.reactContext as? ReactContext ?: return done()
     val data = Arguments.createMap().apply { putString("uri", Uri.fromFile(file).toString()) }
     UiThreadUtil.runOnUiThread {
-      HeadlessJsTaskContext.getInstance(reactContext)
-        .startTask(HeadlessJsTaskConfig(QUESTION_TASK, data, QUESTION_TIMEOUT_MS, true))
+      val tasks = HeadlessJsTaskContext.getInstance(reactContext)
+      val questionId = tasks.startTask(HeadlessJsTaskConfig(QUESTION_TASK, data, QUESTION_TIMEOUT_MS, true))
+      tasks.addTaskEventListener(object : HeadlessJsTaskEventListener {
+        override fun onHeadlessJsTaskStart(taskId: Int) = Unit
+
+        // Also called when the task times out.
+        override fun onHeadlessJsTaskFinish(taskId: Int) {
+          if (taskId != questionId) return
+          tasks.removeTaskEventListener(this)
+          done()
+        }
+      })
     }
   }
 

@@ -10,6 +10,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
@@ -23,6 +25,9 @@ import com.k2fsa.sherpa.onnx.KeywordSpotter
 import com.k2fsa.sherpa.onnx.KeywordSpotterConfig
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -36,6 +41,8 @@ import java.nio.ByteOrder
 class WakeWordService : Service() {
   @Volatile private var active = false
   private var worker: Thread? = null
+  /** Counts questions, so that a finished one does not turn the music up during the next. */
+  @Volatile private var turn = 0
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -58,12 +65,14 @@ class WakeWordService : Service() {
     active = false
     worker?.join(2000)
     worker = null
+    restoreMusic()
     WakeWordState.running = false
     super.onDestroy()
   }
 
   private fun listen() {
     var spotter: KeywordSpotter? = null
+    var vad: Vad? = null
     var record: AudioRecord? = null
     try {
       if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -71,6 +80,7 @@ class WakeWordService : Service() {
       }
       spotter = KeywordSpotter(assets, spotterConfig())
       val stream = spotter.createStream()
+      vad = Vad(assets, vadConfig())
       val minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
       record = AudioRecord(
         MediaRecorder.AudioSource.VOICE_RECOGNITION,
@@ -94,7 +104,7 @@ class WakeWordService : Service() {
             // The stream must be reset right after a hit, or it fires again.
             spotter.reset(stream)
             onDetected(keyword)
-            if (WakeWordState.askAfterWake) recordQuestion(record)
+            if (WakeWordState.askAfterWake) recordQuestion(record, vad)
           }
         }
       }
@@ -106,27 +116,67 @@ class WakeWordService : Service() {
       stopSelf()
     } finally {
       record?.release()
+      vad?.release()
       spotter?.release()
     }
   }
 
   /**
-   * Records the question from the microphone this service already holds, so it
-   * works with the screen off. ponytail: fixed length, stop at silence next.
+   * Records the question until the speaker stops, from the microphone this
+   * service already holds, so it works with the screen off. The music is
+   * quieter from here until the question has been answered.
    */
-  private fun recordQuestion(record: AudioRecord) {
-    val pcm = ShortArray(SAMPLE_RATE * QUESTION_SECONDS)
+  private fun recordQuestion(record: AudioRecord, vad: Vad) {
+    val thisTurn = ++turn
+    lowerMusic()
+    vad.reset()
+    vad.clear()
+    val pcm = ShortArray(SAMPLE_RATE * MAX_QUESTION_SECONDS)
     var filled = 0
-    while (active && filled < pcm.size) {
-      val read = record.read(pcm, filled, minOf(CHUNK_SAMPLES, pcm.size - filled))
+    var heardSpeech = false
+    // The detector queues a segment once speech is followed by enough silence.
+    while (active && filled < pcm.size && vad.empty()) {
+      if (!heardSpeech && filled >= SAMPLE_RATE * MAX_SILENCE_SECONDS) break
+      val start = filled
+      val read = record.read(pcm, start, minOf(CHUNK_SAMPLES, pcm.size - start))
       if (read < 0) throw IllegalStateException("Recording the question failed ($read)")
       filled += read
+      vad.acceptWaveform(FloatArray(read) { pcm[start + it] / 32768f })
+      heardSpeech = heardSpeech || vad.isSpeechDetected()
     }
-    if (!active) return
+    val onQuestion = WakeWordState.onQuestion
+    if (!active || !heardSpeech || onQuestion == null) {
+      Log.i(TAG, "No question after the wake word")
+      restoreMusic()
+      return
+    }
     val file = File(cacheDir, "question.wav")
-    file.writeBytes(wav(pcm))
-    Log.i(TAG, "Recorded a question")
-    WakeWordState.onQuestion?.invoke(file)
+    file.writeBytes(wav(pcm.copyOf(filled)))
+    Log.i(TAG, "Recorded a question (${filled * 1000L / SAMPLE_RATE} ms)")
+    onQuestion(file) { if (thisTurn == turn) restoreMusic() }
+  }
+
+  private val musicFocus by lazy {
+    AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+      .setAudioAttributes(
+        AudioAttributes.Builder()
+          .setUsage(AudioAttributes.USAGE_ASSISTANT)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+          .build(),
+      )
+      .build()
+  }
+
+  /** Android turns other players down while this app holds "may duck" audio focus. */
+  private fun lowerMusic() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val result = getSystemService(AudioManager::class.java).requestAudioFocus(musicFocus)
+    Log.i(TAG, "Lowering the music: ${result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED}")
+  }
+
+  private fun restoreMusic() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    getSystemService(AudioManager::class.java).abandonAudioFocusRequest(musicFocus)
   }
 
   /** 16-bit mono PCM with a standard 44-byte WAV header. */
@@ -166,6 +216,16 @@ class WakeWordService : Service() {
       numThreads = 1,
     ),
     keywordsFile = "$MODEL_DIR/keywords.txt",
+  )
+
+  private fun vadConfig() = VadModelConfig(
+    sileroVadModelConfig = SileroVadModelConfig(
+      model = "$MODEL_DIR/silero_vad.onnx",
+      // Long enough for a breath in the middle of a sentence.
+      minSilenceDuration = 0.8f,
+      maxSpeechDuration = MAX_QUESTION_SECONDS * 2f,
+    ),
+    sampleRate = SAMPLE_RATE,
   )
 
   private fun startInForeground() {
@@ -211,7 +271,9 @@ class WakeWordService : Service() {
     private const val NOTIFICATION_ID = 4201
     private const val SAMPLE_RATE = 16000
     private const val CHUNK_SAMPLES = SAMPLE_RATE / 10 // 100 ms
-    private const val QUESTION_SECONDS = 4
+    private const val MAX_QUESTION_SECONDS = 10
+    /** Give up when nobody speaks after the wake word. */
+    private const val MAX_SILENCE_SECONDS = 4
     private const val MODEL_DIR = "kws"
     const val ACTION_STOP = "io.github.fush1ft.dropin.voice.STOP"
   }
