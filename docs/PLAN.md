@@ -55,7 +55,7 @@ the React Native layer. What carries over:
 |---|---|---|
 | 1 | **Technology spike** — test lab in the app: wake word in the background with the screen off, music control, Groq voice round trip, barometer, battery. Voice confirmed on the Pixel 10a with the screen off; battery in the cold still to measure | 6 Dec 2026 |
 | 2 | **Foundation** — Expo project, English + Czech, Groq key storage and test, CI APK. Done in v0.1.0 | 13 Dec 2026 |
-| 3 | Voice core: wake word, Groq speech-to-text and assistant, TTS, Spotify control, offline fallback. In progress: all but the offline fallback is built (0.3.0) | 23 Dec 2026 |
+| 3 | Voice core: wake word, Groq speech-to-text and assistant, TTS, Spotify control, offline fallback. In progress: all but the offline fallback is built (0.3.1) | 23 Dec 2026 |
 | 4 | Telemetry: speed, altitude, airtime, runs, day summary | 6 Jan 2027 |
 | 5 | “Preparing for jump”: beat estimate and spoken countdown | 17 Jan 2027 |
 | 6 | Search: resort info, weather, avalanche, nearest lift / hut | 24 Jan 2027 |
@@ -81,6 +81,11 @@ the React Native layer. What carries over:
 
 - Silero VAD (~640 KB, through sherpa-onnx) stops the recording after 0.8 s of
   silence, or after 10 s. If nobody speaks within 4 s, nothing is sent to Groq.
+- The wake word is recognised 0.2–0.5 s after it was said, so the question
+  starts with the last 0.6 s of audio. That makes “Hey DropIn, next song” work in
+  one breath: with synthetic speech (3 voices, 6 commands, pauses of 0–2.5 s)
+  4 of 396 variants failed instead of 142, all of them a very short “pause”
+  said right after the wake word.
 - Desk check on the wake word model's sample recordings, in the same loop as
   `WakeWordService`: recording stopped about 0.5–1.5 s after the last word, also
   with synthetic wind noise 10 dB below the speech. Noise alone never counted as

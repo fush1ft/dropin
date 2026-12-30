@@ -92,10 +92,13 @@ class WakeWordService : Service() {
       check(record.state == AudioRecord.STATE_INITIALIZED) { "Microphone could not be opened" }
 
       val buffer = ShortArray(CHUNK_SAMPLES)
+      val recent = ShortArray(PRE_ROLL_SAMPLES)
       record.startRecording()
       while (active) {
         val read = record.read(buffer, 0, buffer.size)
         if (read <= 0) continue
+        recent.copyInto(recent, 0, read)
+        buffer.copyInto(recent, recent.size - read, 0, read)
         stream.acceptWaveform(FloatArray(read) { buffer[it] / 32768f }, SAMPLE_RATE)
         while (spotter.isReady(stream)) {
           spotter.decode(stream)
@@ -104,7 +107,10 @@ class WakeWordService : Service() {
             // The stream must be reset right after a hit, or it fires again.
             spotter.reset(stream)
             onDetected(keyword)
-            if (WakeWordState.askAfterWake) recordQuestion(record, vad)
+            if (WakeWordState.askAfterWake) {
+              recordQuestion(record, vad, recent)
+              recent.fill(0)
+            }
           }
         }
       }
@@ -125,18 +131,32 @@ class WakeWordService : Service() {
    * Records the question until the speaker stops, from the microphone this
    * service already holds, so it works with the screen off. The music is
    * quieter from here until the question has been answered.
+   *
+   * The wake word is recognised up to half a second after it was said, so the
+   * question starts with the [recent] audio. Otherwise "Hey DropIn, next song"
+   * in one breath loses its beginning.
    */
-  private fun recordQuestion(record: AudioRecord, vad: Vad) {
+  private fun recordQuestion(record: AudioRecord, vad: Vad, recent: ShortArray) {
     val thisTurn = ++turn
     lowerMusic()
     vad.reset()
     vad.clear()
     val pcm = ShortArray(SAMPLE_RATE * MAX_QUESTION_SECONDS)
-    var filled = 0
+    recent.copyInto(pcm)
+    vad.acceptWaveform(FloatArray(recent.size) { recent[it] / 32768f })
+    var filled = recent.size
     var heardSpeech = false
-    // The detector queues a segment once speech is followed by enough silence.
-    while (active && filled < pcm.size && vad.empty()) {
-      if (!heardSpeech && filled >= SAMPLE_RATE * MAX_SILENCE_SECONDS) break
+    while (active && filled < pcm.size) {
+      // The detector queues a segment once speech is followed by enough silence.
+      if (!vad.empty()) {
+        val speech = vad.front()
+        if (speech.start + speech.samples.size > recent.size + CHUNK_SAMPLES) break
+        // Only the end of the wake word itself: keep waiting for the question.
+        vad.pop()
+        heardSpeech = false
+        continue
+      }
+      if (!heardSpeech && filled >= recent.size + SAMPLE_RATE * MAX_SILENCE_SECONDS) break
       val start = filled
       val read = record.read(pcm, start, minOf(CHUNK_SAMPLES, pcm.size - start))
       if (read < 0) throw IllegalStateException("Recording the question failed ($read)")
@@ -223,6 +243,8 @@ class WakeWordService : Service() {
       model = "$MODEL_DIR/silero_vad.onnx",
       // Long enough for a breath in the middle of a sentence.
       minSilenceDuration = 0.8f,
+      // Short enough for a quick "pause".
+      minSpeechDuration = 0.1f,
       maxSpeechDuration = MAX_QUESTION_SECONDS * 2f,
     ),
     sampleRate = SAMPLE_RATE,
@@ -271,6 +293,7 @@ class WakeWordService : Service() {
     private const val NOTIFICATION_ID = 4201
     private const val SAMPLE_RATE = 16000
     private const val CHUNK_SAMPLES = SAMPLE_RATE / 10 // 100 ms
+    private const val PRE_ROLL_SAMPLES = SAMPLE_RATE * 6 / 10 // 600 ms
     private const val MAX_QUESTION_SECONDS = 10
     /** Give up when nobody speaks after the wake word. */
     private const val MAX_SILENCE_SECONDS = 4
